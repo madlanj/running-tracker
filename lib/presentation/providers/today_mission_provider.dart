@@ -37,16 +37,18 @@ class TodayMissionState {
     TrainingDay? rawDay,
     TrainingDay? adaptedDay,
     UserLog? log,
+    bool clearLog = false,
     bool? isLoading,
     String? errorMessage,
+    bool clearError = false,
   }) {
     return TodayMissionState(
       selectedDate: selectedDate ?? this.selectedDate,
       rawDay: rawDay ?? this.rawDay,
       adaptedDay: adaptedDay ?? this.adaptedDay,
-      log: log ?? this.log,
+      log: clearLog ? null : (log ?? this.log),
       isLoading: isLoading ?? this.isLoading,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 }
@@ -55,8 +57,18 @@ class TodayMissionNotifier extends StateNotifier<TodayMissionState> {
   final TrainingRepository _trainingRepo;
   final StravaRepository _stravaRepo;
 
+  static DateTime _initialDate() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = DateTime(2026, 11, 16);
+    final end = DateTime(2027, 5, 31);
+    if (today.isBefore(start)) return start;
+    if (today.isAfter(end)) return end;
+    return today;
+  }
+
   TodayMissionNotifier(this._trainingRepo, this._stravaRepo)
-      : super(TodayMissionState(selectedDate: DateTime(2026, 11, 16))) {
+      : super(TodayMissionState(selectedDate: _initialDate())) {
     loadMissionForDate(state.selectedDate);
   }
 
@@ -68,7 +80,7 @@ class TodayMissionNotifier extends StateNotifier<TodayMissionState> {
   }
 
   Future<void> loadMissionForDate(DateTime date) async {
-    state = state.copyWith(isLoading: true, selectedDate: date, errorMessage: null);
+    state = state.copyWith(isLoading: true, selectedDate: date, clearError: true);
     try {
       final iso = _formatIso(date);
       final raw = await _trainingRepo.getDayByDate(iso);
@@ -81,6 +93,7 @@ class TodayMissionNotifier extends StateNotifier<TodayMissionState> {
         rawDay: raw,
         adaptedDay: adapted,
         log: userLog,
+        clearLog: userLog == null,
         isLoading: false,
       );
     } catch (e) {
@@ -96,7 +109,7 @@ class TodayMissionNotifier extends StateNotifier<TodayMissionState> {
   }
 
   Future<void> syncWithStrava() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    state = state.copyWith(isLoading: true, clearError: true);
     try {
       final summary = await _stravaRepo.fetchLatestRunForDate(state.selectedDate);
       if (summary != null) {

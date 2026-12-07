@@ -14,9 +14,7 @@ class StravaRepositoryImpl implements StravaRepository {
 
   @override
   Future<void> authorizeWithStrava() async {
-    // In production, launches OAuth2 URL in external browser/custom tab
-    // When redirected to custom scheme `jakimtracker://strava-callback?code=XYZ`,
-    // exchange code for access_token and refresh_token
+    await _apiClient.authorizeWithStrava();
   }
 
   @override
@@ -27,5 +25,20 @@ class StravaRepositoryImpl implements StravaRepository {
   @override
   Future<void> disconnect() async {
     await _apiClient.clearAuth();
+  }
+
+  @override
+  Future<void> saveCredentials({required String clientId, required String clientSecret}) async {
+    await _apiClient.saveCredentials(clientId: clientId, clientSecret: clientSecret);
+  }
+
+  @override
+  Future<Map<String, String>> getCredentials() async {
+    return await _apiClient.getCredentials();
+  }
+
+  @override
+  Future<String?> getAthleteName() async {
+    return await _apiClient.getAthleteName();
   }
 }

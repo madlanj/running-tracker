@@ -234,10 +234,12 @@ while curr <= end_date:
     })
     curr += timedelta(days=1)
 
-with open("assets/data/training_schedule.json", "w", encoding="utf-8") as f:
-    json.dump(schedule_items, f, indent=2, ensure_ascii=False)
-
-print(f"Schedule JSON generated: {len(schedule_items)} days in assets/data/training_schedule.json")
+if not os.path.exists("assets/data/training_schedule.json"):
+    with open("assets/data/training_schedule.json", "w", encoding="utf-8") as f:
+        json.dump(schedule_items, f, indent=2, ensure_ascii=False)
+    print(f"Schedule JSON generated: {len(schedule_items)} days in assets/data/training_schedule.json")
+else:
+    print("Schedule JSON already exists, preserving existing assets/data/training_schedule.json")
 
 # 2. GENERATE HIGH-CLARITY PNG EXERCISE ILLUSTRATIONS
 # Using pure Python PNG rasterizer

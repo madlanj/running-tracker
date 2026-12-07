@@ -25,4 +25,7 @@ abstract class StravaRepository {
   Future<void> authorizeWithStrava();
   Future<StravaRunSummary?> fetchLatestRunForDate(DateTime date);
   Future<void> disconnect();
+  Future<void> saveCredentials({required String clientId, required String clientSecret});
+  Future<Map<String, String>> getCredentials();
+  Future<String?> getAthleteName();
 }

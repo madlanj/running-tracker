@@ -15,6 +15,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   TimeOfDay _notificationTime = const TimeOfDay(hour: 5, minute: 0);
   bool _previewNightBefore = true;
   bool _stravaConnected = false;
+  bool _stravaLoading = false;
+  bool _obscureSecret = true;
+  String? _athleteName;
+  final TextEditingController _clientIdCtrl = TextEditingController();
+  final TextEditingController _clientSecretCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -22,10 +27,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _checkStrava();
   }
 
+  @override
+  void dispose() {
+    _clientIdCtrl.dispose();
+    _clientSecretCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _checkStrava() async {
     final strava = ref.read(stravaRepositoryProvider);
     final isAuth = await strava.isAuthenticated();
-    setState(() => _stravaConnected = isAuth);
+    final creds = await strava.getCredentials();
+    final athlete = await strava.getAthleteName();
+    if (!mounted) return;
+    setState(() {
+      _stravaConnected = isAuth;
+      _athleteName = athlete;
+      _clientIdCtrl.text = creds['clientId'] ?? '';
+      _clientSecretCtrl.text = creds['clientSecret'] ?? '';
+    });
   }
 
   @override
@@ -115,7 +135,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           children: [
                             const Text('Strava Auto-Sync', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                             Text(
-                              _stravaConnected ? '✅ Terhubung (Akun: Adlan)' : 'Belum terhubung',
+                              _stravaConnected
+                                  ? '✅ Terhubung (${_athleteName ?? 'Akun Strava'})'
+                                  : 'Belum terhubung',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -132,6 +154,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     'Sinkronisasi otomatis jarak, durasi, pace, dan detak jantung tanpa perlu ketik manual. Gratis & menggunakan Strava API v3.',
                     style: TextStyle(fontSize: 12, color: Colors.black54, height: 1.3),
                   ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _clientIdCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Strava Client ID',
+                      hintText: 'Contoh: 123456',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _clientSecretCtrl,
+                    obscureText: _obscureSecret,
+                    decoration: InputDecoration(
+                      labelText: 'Strava Client Secret',
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscureSecret ? Icons.visibility_off : Icons.visibility, size: 20),
+                        onPressed: () => setState(() => _obscureSecret = !_obscureSecret),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Di Strava API Settings (strava.com/settings/api), isi Authorization Callback Domain dengan: strava-callback',
+                    style: TextStyle(fontSize: 11, color: Colors.black45),
+                  ),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
@@ -141,17 +193,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      onPressed: () async {
-                        final strava = ref.read(stravaRepositoryProvider);
-                        if (_stravaConnected) {
-                          await strava.disconnect();
-                          setState(() => _stravaConnected = false);
-                        } else {
-                          await strava.authorizeWithStrava();
-                          setState(() => _stravaConnected = true);
-                        }
-                      },
-                      child: Text(_stravaConnected ? 'Putuskan Akun Strava' : 'Hubungkan ke Strava'),
+                      onPressed: _stravaLoading
+                          ? null
+                          : () async {
+                              final strava = ref.read(stravaRepositoryProvider);
+                              setState(() => _stravaLoading = true);
+                              try {
+                                if (_stravaConnected) {
+                                  await strava.disconnect();
+                                  if (mounted) {
+                                    setState(() {
+                                      _stravaConnected = false;
+                                      _athleteName = null;
+                                    });
+                                  }
+                                } else {
+                                  await strava.saveCredentials(
+                                    clientId: _clientIdCtrl.text,
+                                    clientSecret: _clientSecretCtrl.text,
+                                  );
+                                  await strava.authorizeWithStrava();
+                                  final isAuth = await strava.isAuthenticated();
+                                  final athlete = await strava.getAthleteName();
+                                  if (mounted) {
+                                    setState(() {
+                                      _stravaConnected = isAuth;
+                                      _athleteName = athlete;
+                                    });
+                                    if (isAuth) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Berhasil terhubung ke Strava!')),
+                                      );
+                                    }
+                                  }
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Gagal terhubung ke Strava: $e'),
+                                      backgroundColor: Colors.red.shade700,
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (mounted) setState(() => _stravaLoading = false);
+                              }
+                            },
+                      child: _stravaLoading
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(_stravaConnected ? 'Putuskan Akun Strava' : 'Hubungkan ke Strava'),
                     ),
                   ),
                 ],

@@ -7,7 +7,7 @@ import '../models/user_log_model.dart';
 
 class DatabaseHelper {
   static const String dbName = 'jakim_tracker.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
 
   static const String tableTrainingDays = 'training_days';
   static const String tableUserLogs = 'user_logs';
@@ -28,7 +28,14 @@ class DatabaseHelper {
       path,
       version: dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _prepopulateSchedule(db);
+    }
   }
 
   static Future<void> _onCreate(Database db, int version) async {
